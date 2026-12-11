@@ -1,0 +1,406 @@
+{% comment %}
+  Section contract.
+  Shows up to four image or video tiles in a fixed mosaic: one tall 9:16 tile, one wide tile and two
+  small 4:5 tiles. The 9:16 tile sets the height. Each tile can show a heading and a button. With fewer tiles,
+  the mosaic falls back to a simpler grid.
+  @example
+  <!-- Theme editor: Add section > Media mosaic, then edit each Mosaic tile block -->
+{% endcomment %}
+
+{% liquid
+  assign tile_count = section.blocks.size
+  if tile_count > 4
+    assign tile_count = 4
+  endif
+
+  if section.settings.background_color != blank
+    render 'contrast-override', background_color: section.settings.background_color, section_id: section.id
+  endif
+%}
+
+<div
+  class="section-background{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
+></div>
+
+<div
+  class="section section--{{ section.settings.section_width }} media-mosaic-section spacing-style{% if section.settings.background_color != blank %} color-custom-{{ section.id }}{% endif %}"
+  style="
+    {% render 'spacing-style', settings: section.settings %}
+    --media-mosaic-gap: {{ section.settings.gap }}px;
+    --media-mosaic-radius: {{ section.settings.border_radius }}px;
+  "
+  data-testid="media-mosaic-{{ section.id }}"
+>
+  <div class="media-mosaic">
+    {% if section.settings.heading != blank %}
+      <h2 class="media-mosaic__heading {{ section.settings.heading_preset }} media-mosaic__heading--{{ section.settings.heading_alignment }}">
+        {{ section.settings.heading | escape }}
+      </h2>
+    {% endif %}
+
+    <div
+      class="media-mosaic__grid media-mosaic__grid--count-{{ tile_count }} media-mosaic__grid--large-{{ section.settings.large_tile_position }}"
+    >
+      {% content_for 'blocks' %}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .media-mosaic {
+    display: flex;
+    flex-direction: column;
+    gap: max(var(--media-mosaic-gap) * 2, 16px);
+    min-width: 0;
+  }
+
+  .media-mosaic__heading {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .section--full-width .media-mosaic__heading {
+    padding-inline: var(--page-margin);
+  }
+
+  .media-mosaic__heading--start {
+    text-align: start;
+  }
+
+  .media-mosaic__heading--center {
+    text-align: center;
+  }
+
+  .media-mosaic__heading--end {
+    text-align: end;
+  }
+
+  /*
+    Tile 1 is always 9:16 and sets the mosaic's height; the other tiles are 4:5.
+    Desktop column widths are chosen so the tiles beside tile 1 land close to 4:5;
+    any tile without its own aspect-ratio stretches to fill the remaining space.
+  */
+  .media-mosaic__grid {
+    --media-mosaic-large-ratio: 9 / 16;
+    --media-mosaic-tile-ratio: 4 / 5;
+
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--media-mosaic-gap);
+  }
+
+  /* Mobile: tile 1 and tile 2 full width, later tiles side by side. */
+  .media-mosaic__grid > * {
+    grid-column: span 2;
+    aspect-ratio: var(--media-mosaic-tile-ratio);
+  }
+
+  .media-mosaic__grid > :nth-child(1) {
+    aspect-ratio: var(--media-mosaic-large-ratio);
+  }
+
+  .media-mosaic__grid--count-4 > :nth-child(n + 3) {
+    grid-column: span 1;
+  }
+
+  .media-mosaic__grid--count-3 > :nth-child(n + 2) {
+    grid-column: span 1;
+  }
+
+  @media screen and (min-width: 750px) {
+    .media-mosaic__grid > * {
+      grid-column: auto;
+      min-height: 0;
+    }
+
+    .media-mosaic__grid--count-1 {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+    }
+
+    /* A lone 9:16 tile would be very tall at full width, so cap it to the viewport height. */
+    .media-mosaic__grid--count-1 > :nth-child(1) {
+      inline-size: min(100%, 85svh * 9 / 16);
+    }
+
+    .media-mosaic__grid--count-2 {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      grid-template-areas: 'large other';
+    }
+
+    .media-mosaic__grid--count-2.media-mosaic__grid--large-end {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      grid-template-areas: 'other large';
+    }
+
+    .media-mosaic__grid--count-2 > :nth-child(1) {
+      grid-area: large;
+    }
+
+    .media-mosaic__grid--count-2 > :nth-child(2) {
+      grid-area: other;
+      aspect-ratio: auto;
+    }
+
+    .media-mosaic__grid--count-3 {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        'large top'
+        'large bottom';
+    }
+
+    .media-mosaic__grid--count-3.media-mosaic__grid--large-end {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      grid-template-areas:
+        'top large'
+        'bottom large';
+    }
+
+    .media-mosaic__grid--count-3 > :nth-child(n + 2) {
+      aspect-ratio: auto;
+    }
+
+    .media-mosaic__grid--count-3 > :nth-child(1) {
+      grid-area: large;
+    }
+
+    .media-mosaic__grid--count-3 > :nth-child(2) {
+      grid-area: top;
+    }
+
+    .media-mosaic__grid--count-3 > :nth-child(3) {
+      grid-area: bottom;
+    }
+
+    /* Row 2 takes the 4:5 small tiles' height; row 1 (the wide tile) takes what tile 1 leaves. */
+    .media-mosaic__grid--count-4 {
+      grid-template-columns: minmax(0, 7fr) repeat(2, minmax(0, 5fr));
+      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'large wide wide'
+        'large small-a small-b';
+    }
+
+    .media-mosaic__grid--count-4.media-mosaic__grid--large-end {
+      grid-template-columns: repeat(2, minmax(0, 5fr)) minmax(0, 7fr);
+      grid-template-areas:
+        'wide wide large'
+        'small-a small-b large';
+    }
+
+    .media-mosaic__grid--count-4 > :nth-child(1) {
+      grid-area: large;
+    }
+
+    .media-mosaic__grid--count-4 > :nth-child(2) {
+      grid-area: wide;
+      aspect-ratio: auto;
+    }
+
+    .media-mosaic__grid--count-4 > :nth-child(3) {
+      grid-area: small-a;
+    }
+
+    .media-mosaic__grid--count-4 > :nth-child(4) {
+      grid-area: small-b;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:names.media_mosaic",
+  "class": "section-wrapper",
+  "max_blocks": 4,
+  "blocks": [
+    {
+      "type": "_media-mosaic-tile"
+    }
+  ],
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "t:settings.heading"
+    },
+    {
+      "type": "select",
+      "id": "heading_preset",
+      "label": "t:settings.preset",
+      "options": [
+        {
+          "value": "h1",
+          "label": "t:options.h1"
+        },
+        {
+          "value": "h2",
+          "label": "t:options.h2"
+        },
+        {
+          "value": "h3",
+          "label": "t:options.h3"
+        },
+        {
+          "value": "h4",
+          "label": "t:options.h4"
+        }
+      ],
+      "default": "h2",
+      "visible_if": "{{ section.settings.heading != blank }}"
+    },
+    {
+      "type": "select",
+      "id": "heading_alignment",
+      "label": "t:settings.alignment",
+      "options": [
+        {
+          "value": "start",
+          "label": "t:options.left"
+        },
+        {
+          "value": "center",
+          "label": "t:options.center"
+        },
+        {
+          "value": "end",
+          "label": "t:options.right"
+        }
+      ],
+      "default": "center",
+      "visible_if": "{{ section.settings.heading != blank }}"
+    },
+    {
+      "type": "header",
+      "content": "t:content.layout"
+    },
+    {
+      "type": "select",
+      "id": "large_tile_position",
+      "label": "t:settings.large_tile_position",
+      "info": "t:info.media_mosaic_large_tile",
+      "options": [
+        {
+          "value": "start",
+          "label": "t:options.left"
+        },
+        {
+          "value": "end",
+          "label": "t:options.right"
+        }
+      ],
+      "default": "start"
+    },
+    {
+      "type": "range",
+      "id": "gap",
+      "label": "t:settings.gap",
+      "min": 0,
+      "max": 40,
+      "step": 1,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "range",
+      "id": "border_radius",
+      "label": "t:settings.border_radius",
+      "min": 0,
+      "max": 32,
+      "step": 1,
+      "unit": "px",
+      "default": 4
+    },
+    {
+      "type": "select",
+      "id": "section_width",
+      "label": "t:settings.width",
+      "options": [
+        {
+          "value": "page-width",
+          "label": "t:options.page"
+        },
+        {
+          "value": "full-width",
+          "label": "t:options.full"
+        }
+      ],
+      "default": "page-width"
+    },
+    {
+      "type": "header",
+      "content": "t:content.colors"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "t:settings.background_color",
+      "placeholder": "t:settings.default"
+    },
+    {
+      "type": "header",
+      "content": "t:content.padding"
+    },
+    {
+      "type": "range",
+      "id": "padding-block-start",
+      "label": "t:settings.top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 40
+    },
+    {
+      "type": "range",
+      "id": "padding-block-end",
+      "label": "t:settings.bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 40
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:names.media_mosaic",
+      "category": "t:categories.storytelling",
+      "settings": {
+        "heading": "Our featured picks"
+      },
+      "blocks": {
+        "tile_1": {
+          "type": "_media-mosaic-tile",
+          "settings": {
+            "heading": "Featured product",
+            "button_label": "View Product",
+            "content_position": "top_left"
+          }
+        },
+        "tile_2": {
+          "type": "_media-mosaic-tile",
+          "settings": {
+            "heading": "New arrival",
+            "button_label": "View Product",
+            "content_position": "bottom_right"
+          }
+        },
+        "tile_3": {
+          "type": "_media-mosaic-tile",
+          "settings": {
+            "content_position": "bottom_left"
+          }
+        },
+        "tile_4": {
+          "type": "_media-mosaic-tile",
+          "settings": {
+            "content_position": "bottom_left"
+          }
+        }
+      },
+      "block_order": ["tile_1", "tile_2", "tile_3", "tile_4"]
+    }
+  ]
+}
+{% endschema %}

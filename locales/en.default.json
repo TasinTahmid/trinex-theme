@@ -38,6 +38,7 @@
     "header_navigation_label": "Primary",
     "nested_product": "{{ product_title }} for {{ parent_title }}",
     "new_window": "Opens in a new window.",
+    "media_mosaic_tile_link": "View featured item",
     "quantity": "Quantity",
     "pause_video": "Pause video",
     "play_model": "Play 3D model",

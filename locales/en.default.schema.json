@@ -249,7 +249,12 @@
     "video_autoplay": "Videos will be muted by default",
     "video_external": "Use a YouTube or Vimeo URL",
     "pills_usage": "Used for applied filters, discount codes, and search suggestions",
-    "media_type_info": "Features are populated from your menu links"
+    "media_type_info": "Features are populated from your menu links",
+    "media_mosaic_large_tile": "The first tile is the large one",
+    "media_mosaic_video": "Plays muted on loop. The cover image shows while it loads and for visitors who prefer reduced motion",
+    "media_mosaic_product": "The tile and its button open this product's page",
+    "media_mosaic_link": "Used when no product is selected",
+    "media_mosaic_button_colors": "Leave blank to use the button style's colors"
   },
   "names": {
     "column": "Column",
@@ -345,6 +350,8 @@
     // Block name for image/video component
     "media": "Media",
     "media_with_text": "Media with text",
+    "media_mosaic": "Media mosaic",
+    "media_mosaic_tile": "Mosaic tile",
     "menu": "Menu",
     "multicolumn": "Multicolumn",
     "rich_text_section": "Rich text",
@@ -1058,6 +1065,7 @@
     "search_position": "Position",
     "search_row": "Row",
     "row_height": "Row height",
+    "large_tile_position": "Large tile position",
     "secondary_button_background": "Secondary button background",
     "secondary_button_border": "Secondary button border",
     "secondary_button_text": "Secondary button text",

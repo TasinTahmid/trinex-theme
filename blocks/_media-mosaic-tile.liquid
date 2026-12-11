@@ -1,0 +1,626 @@
+{%- doc -%}
+  Renders one tile of the Media mosaic section: an image or looping video with an optional
+  heading and button on top. The tile links to the selected product's page, or to the custom link
+  when no product is selected. When linked, the whole tile is clickable through a single link
+  (the button, else the heading, else a link with a visually hidden name). Optional button colors
+  override the chosen button style through a block-scoped style tag.
+
+  Reads its settings from `block.settings` and its position from `section.blocks`, which decides
+  the responsive image sizes and loading priority.
+
+  @example
+  {% content_for 'block', type: '_media-mosaic-tile', id: 'tile_1' %}
+{%- enddoc -%}
+
+{% liquid
+  assign tile_index = 1
+  for section_block in section.blocks
+    if section_block.id == block.id
+      assign tile_index = forloop.index
+      break
+    endif
+  endfor
+
+  assign tile_count = section.blocks.size
+
+  # Match image sizes to the tile's rendered width in the mosaic layout.
+  # Desktop column splits come from sections/media-mosaic.liquid (5fr/7fr, 7fr/5fr, 7fr/5fr/5fr).
+  case tile_count
+    when 1
+      assign sizes = '(min-width: 750px) 48vh, 100vw'
+    when 2
+      if tile_index == 1
+        assign sizes = '(min-width: 750px) 42vw, 100vw'
+      else
+        assign sizes = '(min-width: 750px) 58vw, 100vw'
+      endif
+    when 3
+      if tile_index == 1
+        assign sizes = '(min-width: 750px) 58vw, 100vw'
+      else
+        assign sizes = '(min-width: 750px) 42vw, 50vw'
+      endif
+    else
+      case tile_index
+        when 1
+          assign sizes = '(min-width: 750px) 42vw, 100vw'
+        when 2
+          assign sizes = '(min-width: 750px) 58vw, 100vw'
+        else
+          assign sizes = '(min-width: 750px) 29vw, 50vw'
+      endcase
+  endcase
+
+  assign widths = '240, 360, 480, 640, 832, 1080, 1280, 1600, 1920'
+
+  assign loading = 'eager'
+  assign fetch_priority = 'auto'
+  if section.index > 2
+    assign loading = 'lazy'
+  elsif section.index == 1 and tile_index <= 2
+    assign fetch_priority = 'high'
+  endif
+
+  case tile_index
+    when 1
+      assign placeholder = 'hero-apparel-1'
+    when 2
+      assign placeholder = 'hero-apparel-2'
+    when 3
+      assign placeholder = 'hero-apparel-3'
+    else
+      assign placeholder = 'lifestyle-2'
+  endcase
+
+  assign position = block.settings.content_position | default: 'bottom_left'
+  if position == 'center'
+    assign vertical = 'center'
+    assign horizontal = 'center'
+  else
+    assign position_parts = position | split: '_'
+    assign vertical = position_parts.first
+    assign horizontal = position_parts.last
+  endif
+
+  if vertical == 'top'
+    assign gradient_direction = 'to bottom'
+  else
+    assign gradient_direction = 'to top'
+  endif
+
+  # A selected product links to its product page; the custom link is the fallback.
+  assign link = block.settings.link
+  if block.settings.product != blank
+    assign link = block.settings.product.url
+  endif
+  assign heading = block.settings.heading
+  assign button_label = block.settings.button_label
+
+  assign media_image = block.settings.image
+  if block.settings.media_type == 'video' and block.settings.video != blank
+    assign media_image = block.settings.video.preview_image
+  endif
+
+  assign link_target = ''
+  if block.settings.open_in_new_tab
+    assign link_target = ' target="_blank" rel="noopener noreferrer"'
+  endif
+
+  assign button_class = 'button media-mosaic-tile__button--outline'
+  if block.settings.button_style == 'button'
+    assign button_class = 'button'
+  elsif block.settings.button_style == 'button-secondary'
+    assign button_class = 'button-secondary'
+  endif
+
+  assign has_button_colors = false
+  assign button_color_keys = 'button_text_color,button_background_color,button_border_color,button_hover_text_color,button_hover_background_color,button_hover_border_color' | split: ','
+  for key in button_color_keys
+    if block.settings[key] != blank
+      assign has_button_colors = true
+    endif
+  endfor
+%}
+
+{% if button_label != blank and has_button_colors %}
+  {% style %}
+    .media-mosaic-tile .media-mosaic-tile__button.media-mosaic-tile__button--{{ block.id }} {
+      {% if block.settings.button_text_color != blank %}--button-color: {{ block.settings.button_text_color }};{% endif %}
+      {% if block.settings.button_background_color != blank %}--button-background-color: {{ block.settings.button_background_color }};{% endif %}
+      {% if block.settings.button_border_color != blank %}--button-border-color: {{ block.settings.button_border_color }};{% endif %}
+    }
+
+    .media-mosaic-tile .media-mosaic-tile__button.media-mosaic-tile__button--{{ block.id }}:hover {
+      {% if block.settings.button_hover_text_color != blank %}--button-color: {{ block.settings.button_hover_text_color }};{% elsif block.settings.button_text_color != blank %}--button-color: {{ block.settings.button_text_color }};{% endif %}
+      {% if block.settings.button_hover_background_color != blank %}--button-background-color: {{ block.settings.button_hover_background_color }};{% elsif block.settings.button_background_color != blank %}--button-background-color: {{ block.settings.button_background_color }};{% endif %}
+      {% if block.settings.button_hover_border_color != blank %}--button-border-color: {{ block.settings.button_hover_border_color }};{% elsif block.settings.button_border_color != blank %}--button-border-color: {{ block.settings.button_border_color }};{% endif %}
+    }
+  {% endstyle %}
+{% endif %}
+
+<div
+  class="media-mosaic-tile{% if link != blank %} media-mosaic-tile--linked{% endif %}"
+  style="--media-mosaic-tile-text-color: {{ block.settings.text_color }};"
+  {{ block.shopify_attributes }}
+>
+  <div class="media-mosaic-tile__media">
+    {% if block.settings.media_type == 'video' and block.settings.video != blank %}
+      <video-background-component class="video-background video-background--cover">
+        {% if media_image != blank %}
+          {{
+            media_image
+            | image_url: width: 1920
+            | image_tag:
+              widths: widths,
+              sizes: sizes,
+              loading: loading,
+              fetchpriority: fetch_priority,
+              alt: block.settings.video.alt
+          }}
+        {% endif %}
+        <video
+          playsinline
+          muted
+          autoplay
+          loop
+          aria-hidden="true"
+          tabindex="-1"
+          ref="videoElement"
+        >
+          {%- for source in block.settings.video.sources -%}
+            <source
+              data-video-source="{{ source.url }}"
+              type="{{ source.mime_type }}"
+              ref="videoSources[]"
+            >
+          {%- endfor -%}
+        </video>
+      </video-background-component>
+    {% elsif media_image != blank %}
+      {{
+        media_image
+        | image_url: width: 1920
+        | image_tag: widths: widths, sizes: sizes, loading: loading, fetchpriority: fetch_priority
+      }}
+    {% else %}
+      {{ placeholder | placeholder_svg_tag: 'media-mosaic-tile__placeholder' }}
+    {% endif %}
+  </div>
+
+  {% if block.settings.toggle_overlay %}
+    <div
+      class="media-mosaic-tile__overlay media-mosaic-tile__overlay--{{ block.settings.overlay_style }}"
+      style="
+        --media-mosaic-overlay-color: {{ block.settings.overlay_color }};
+        --media-mosaic-overlay-color-end: {{ block.settings.overlay_color | color_modify: 'alpha', 0 }};
+        --media-mosaic-overlay-direction: {{ gradient_direction }};
+      "
+    ></div>
+  {% endif %}
+
+  {% if heading != blank or button_label != blank %}
+    <div class="media-mosaic-tile__content media-mosaic-tile__content--{{ vertical }} media-mosaic-tile__content--{{ horizontal }}">
+      {% if heading != blank %}
+        <h3 class="media-mosaic-tile__heading h3">
+          {%- if link != blank and button_label == blank -%}
+            <a class="media-mosaic-tile__link" href="{{ link }}"{{ link_target }}>{{ heading | escape }}</a>
+          {%- else -%}
+            {{ heading | escape }}
+          {%- endif -%}
+        </h3>
+      {% endif %}
+
+      {% if button_label != blank %}
+        {% if link != blank %}
+          <a
+            class="{{ button_class }} media-mosaic-tile__button media-mosaic-tile__button--{{ block.id }} media-mosaic-tile__link"
+            href="{{ link }}"
+            {{- link_target -}}
+          >
+            {{- button_label | escape -}}
+          </a>
+        {% else %}
+          <a
+            class="{{ button_class }} media-mosaic-tile__button media-mosaic-tile__button--{{ block.id }}"
+            role="link"
+            aria-disabled="true"
+          >
+            {{- button_label | escape -}}
+          </a>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% elsif link != blank %}
+    {% liquid
+      assign link_name = media_image.alt
+      if link_name == blank
+        assign link_name = 'accessibility.media_mosaic_tile_link' | t
+      endif
+    %}
+    <a class="media-mosaic-tile__link" href="{{ link }}"{{ link_target }}>
+      <span class="visually-hidden">{{ link_name | escape }}</span>
+    </a>
+  {% endif %}
+</div>
+
+{% render 'video-background-styles' %}
+
+{% stylesheet %}
+  .media-mosaic-tile {
+    --media-mosaic-tile-padding: clamp(16px, 4cqi, 48px);
+
+    position: relative;
+    display: grid;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--media-mosaic-radius, 0);
+    color: var(--media-mosaic-tile-text-color);
+    container-type: inline-size;
+    isolation: isolate;
+  }
+
+  .media-mosaic-tile__media {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-color: rgb(var(--color-foreground-rgb) / var(--opacity-5));
+  }
+
+  .media-mosaic-tile__media > img,
+  .media-mosaic-tile__media .video-background img,
+  .media-mosaic-tile__media video,
+  .media-mosaic-tile__placeholder {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform calc(var(--animation-speed) * 3) var(--animation-easing);
+  }
+
+  .media-mosaic-tile__placeholder {
+    fill: rgb(var(--color-foreground-rgb) / var(--opacity-30));
+  }
+
+  .media-mosaic-tile__overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .media-mosaic-tile__overlay--solid {
+    background: var(--media-mosaic-overlay-color);
+  }
+
+  .media-mosaic-tile__overlay--gradient {
+    background: linear-gradient(
+      var(--media-mosaic-overlay-direction),
+      var(--media-mosaic-overlay-color),
+      var(--media-mosaic-overlay-color-end)
+    );
+  }
+
+  .media-mosaic-tile__content {
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-lg, 16px);
+    min-width: 0;
+    padding: var(--media-mosaic-tile-padding);
+  }
+
+  .media-mosaic-tile__content--top {
+    justify-content: flex-start;
+  }
+
+  .media-mosaic-tile__content--center {
+    justify-content: center;
+  }
+
+  .media-mosaic-tile__content--bottom {
+    justify-content: flex-end;
+  }
+
+  .media-mosaic-tile__content--left {
+    align-items: flex-start;
+    text-align: start;
+  }
+
+  .media-mosaic-tile__content--right {
+    align-items: flex-end;
+    text-align: end;
+  }
+
+  .media-mosaic-tile__content.media-mosaic-tile__content--center {
+    align-items: center;
+    text-align: center;
+  }
+
+  .media-mosaic-tile__heading {
+    margin: 0;
+    max-width: 100%;
+    color: inherit;
+    overflow-wrap: anywhere;
+  }
+
+  .media-mosaic-tile__heading a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .media-mosaic-tile .media-mosaic-tile__button--outline {
+    --button-color: var(--media-mosaic-tile-text-color);
+    --button-background-color: transparent;
+    --button-border-color: var(--media-mosaic-tile-text-color);
+    --button-border-width: 1px;
+    --button-focus-outline-color: var(--media-mosaic-tile-text-color);
+  }
+
+  .media-mosaic-tile .media-mosaic-tile__button--outline:hover {
+    --button-color: var(--media-mosaic-tile-text-color);
+    --button-background-color: color-mix(in srgb, var(--media-mosaic-tile-text-color) 15%, transparent);
+    --button-border-color: var(--media-mosaic-tile-text-color);
+  }
+
+  /* Stretch the tile's single link over the whole tile. */
+  .media-mosaic-tile__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+  }
+
+  .media-mosaic-tile__link:focus-visible {
+    outline: var(--focus-outline-width, 2px) solid currentcolor;
+    outline-offset: var(--focus-outline-offset, 3px);
+  }
+
+  .media-mosaic-tile--linked:hover .media-mosaic-tile__media img,
+  .media-mosaic-tile--linked:hover .media-mosaic-tile__media video,
+  .media-mosaic-tile--linked:hover .media-mosaic-tile__placeholder {
+    transform: scale(1.04);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .media-mosaic-tile__media > img,
+    .media-mosaic-tile__media .video-background img,
+    .media-mosaic-tile__media video,
+    .media-mosaic-tile__placeholder {
+      transition: none;
+    }
+
+    .media-mosaic-tile--linked:hover .media-mosaic-tile__media img,
+    .media-mosaic-tile--linked:hover .media-mosaic-tile__media video,
+    .media-mosaic-tile--linked:hover .media-mosaic-tile__placeholder {
+      transform: none;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:names.media_mosaic_tile",
+  "tag": null,
+  "settings": [
+    {
+      "type": "select",
+      "id": "media_type",
+      "label": "t:settings.type",
+      "options": [
+        {
+          "value": "image",
+          "label": "t:options.image"
+        },
+        {
+          "value": "video",
+          "label": "t:options.video"
+        }
+      ],
+      "default": "image"
+    },
+    {
+      "type": "image_picker",
+      "id": "image",
+      "label": "t:settings.image",
+      "visible_if": "{{ block.settings.media_type == 'image' }}"
+    },
+    {
+      "type": "video",
+      "id": "video",
+      "label": "t:settings.video",
+      "info": "t:info.media_mosaic_video",
+      "visible_if": "{{ block.settings.media_type == 'video' }}"
+    },
+    {
+      "type": "header",
+      "content": "t:content.text"
+    },
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "t:settings.heading"
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "t:settings.label",
+      "default": "View Product"
+    },
+    {
+      "type": "product",
+      "id": "product",
+      "label": "t:settings.product",
+      "info": "t:info.media_mosaic_product"
+    },
+    {
+      "type": "url",
+      "id": "link",
+      "label": "t:settings.link",
+      "info": "t:info.media_mosaic_link",
+      "visible_if": "{{ block.settings.product == blank }}"
+    },
+    {
+      "type": "checkbox",
+      "id": "open_in_new_tab",
+      "label": "t:settings.open_new_tab",
+      "default": false,
+      "visible_if": "{{ block.settings.link != blank }}"
+    },
+    {
+      "type": "select",
+      "id": "content_position",
+      "label": "t:settings.content_position",
+      "options": [
+        {
+          "value": "top_left",
+          "label": "t:options.top_left"
+        },
+        {
+          "value": "top_right",
+          "label": "t:options.top_right"
+        },
+        {
+          "value": "center",
+          "label": "t:options.center"
+        },
+        {
+          "value": "bottom_left",
+          "label": "t:options.bottom_left"
+        },
+        {
+          "value": "bottom_right",
+          "label": "t:options.bottom_right"
+        }
+      ],
+      "default": "bottom_left"
+    },
+    {
+      "type": "header",
+      "content": "t:content.appearance"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "t:settings.text_color",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "select",
+      "id": "button_style",
+      "label": "t:settings.button_style",
+      "options": [
+        {
+          "value": "outline",
+          "label": "t:options.outline"
+        },
+        {
+          "value": "button",
+          "label": "t:options.button_primary"
+        },
+        {
+          "value": "button-secondary",
+          "label": "t:options.button_secondary"
+        }
+      ],
+      "default": "outline",
+      "visible_if": "{{ block.settings.button_label != blank }}"
+    },
+    {
+      "type": "header",
+      "content": "t:content.button_colors",
+      "info": "t:info.media_mosaic_button_colors",
+      "visible_if": "{{ block.settings.button_label != blank }}"
+    },
+    {
+      "type": "color",
+      "id": "button_text_color",
+      "label": "t:settings.text_color",
+      "placeholder": "t:settings.default",
+      "visible_if": "{{ block.settings.button_label != blank }}"
+    },
+    {
+      "type": "color",
+      "id": "button_background_color",
+      "label": "t:settings.background_color",
+      "alpha": true,
+      "placeholder": "t:settings.default",
+      "visible_if": "{{ block.settings.button_label != blank }}"
+    },
+    {
+      "type": "color",
+      "id": "button_border_color",
+      "label": "t:settings.border_color",
+      "alpha": true,
+      "placeholder": "t:settings.default",
+      "visible_if": "{{ block.settings.button_label != blank }}"
+    },
+    {
+      "type": "color",
+      "id": "button_hover_text_color",
+      "label": "t:settings.hover_text",
+      "placeholder": "t:settings.default",
+      "visible_if": "{{ block.settings.button_label != blank }}"
+    },
+    {
+      "type": "color",
+      "id": "button_hover_background_color",
+      "label": "t:settings.hover_background",
+      "alpha": true,
+      "placeholder": "t:settings.default",
+      "visible_if": "{{ block.settings.button_label != blank }}"
+    },
+    {
+      "type": "color",
+      "id": "button_hover_border_color",
+      "label": "t:settings.hover_borders",
+      "alpha": true,
+      "placeholder": "t:settings.default",
+      "visible_if": "{{ block.settings.button_label != blank }}"
+    },
+    {
+      "type": "header",
+      "content": "t:content.media"
+    },
+    {
+      "type": "checkbox",
+      "id": "toggle_overlay",
+      "label": "t:settings.media_overlay",
+      "default": true
+    },
+    {
+      "type": "color",
+      "id": "overlay_color",
+      "label": "t:settings.overlay_color",
+      "alpha": true,
+      "default": "#00000040",
+      "visible_if": "{{ block.settings.toggle_overlay }}"
+    },
+    {
+      "type": "select",
+      "id": "overlay_style",
+      "label": "t:settings.overlay_style",
+      "options": [
+        {
+          "value": "solid",
+          "label": "t:options.solid"
+        },
+        {
+          "value": "gradient",
+          "label": "t:options.gradient"
+        }
+      ],
+      "default": "gradient",
+      "visible_if": "{{ block.settings.toggle_overlay }}"
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:names.media_mosaic_tile",
+      "settings": {
+        "heading": "Featured product",
+        "button_label": "View Product"
+      }
+    }
+  ]
+}
+{% endschema %}
