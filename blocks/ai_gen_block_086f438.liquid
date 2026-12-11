@@ -1,0 +1,341 @@
+{% doc %}
+  @prompt
+    Create a discount badge block for the product page that displays dynamically above the color variant selector. The block should show the discount percentage (e.g., "20% OFF") and the discount amount saved (e.g., "Save ₹500") based on the product's compare-at price vs current price. It should be visually styled similar to a "Buy it now" button — bold, prominent, and eye-catching. Only display the block when a discount exists (i.e., compare-at price is higher than the current price). It should update dynamically when a different variant is selected.
+{% enddoc %}
+{% assign ai_gen_id = block.id | replace: '_', '' | downcase %}
+
+{% liquid
+  if product.selected_or_first_available_variant.compare_at_price > product.selected_or_first_available_variant.price
+    assign has_discount = true
+    assign discount_amount = product.selected_or_first_available_variant.compare_at_price | minus: product.selected_or_first_available_variant.price
+    assign discount_percentage = discount_amount | times: 100.0 | divided_by: product.selected_or_first_available_variant.compare_at_price | round
+  else
+    assign has_discount = false
+  endif
+%}
+
+{% style %}
+  .ai-discount-badge-{{ ai_gen_id }} {
+    display: block;
+    width: 100%;
+  }
+
+  .ai-discount-badge-container-{{ ai_gen_id }} {
+    display: inline-flex;
+    align-items: center;
+    gap: {{ block.settings.spacing_between }}px;
+    padding: {{ block.settings.padding_vertical }}px {{ block.settings.padding_horizontal }}px;
+    background-color: {{ block.settings.background_color }};
+    color: {{ block.settings.text_color }};
+    border-radius: {{ block.settings.border_radius }}px;
+    font-weight: {{ block.settings.font_weight }};
+    font-size: {{ block.settings.font_size }}px;
+    text-transform: {{ block.settings.text_transform }};
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+    margin-bottom: {{ block.settings.margin_bottom }}px;
+  }
+
+  .ai-discount-badge-container-{{ ai_gen_id }}:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  .ai-discount-badge-percentage-{{ ai_gen_id }} {
+    font-size: {{ block.settings.percentage_font_size }}px;
+    font-weight: {{ block.settings.percentage_font_weight }};
+    white-space: nowrap;
+  }
+
+  .ai-discount-badge-divider-{{ ai_gen_id }} {
+    width: 1px;
+    height: {{ block.settings.font_size }}px;
+    background-color: {{ block.settings.text_color }};
+    opacity: 0.3;
+  }
+
+  .ai-discount-badge-amount-{{ ai_gen_id }} {
+    white-space: nowrap;
+  }
+
+  .ai-discount-badge-hidden-{{ ai_gen_id }} {
+    display: none;
+  }
+
+  @media screen and (max-width: 749px) {
+    .ai-discount-badge-container-{{ ai_gen_id }} {
+      font-size: {{ block.settings.font_size | times: 0.9 }}px;
+      padding: {{ block.settings.padding_vertical | times: 0.8 }}px {{ block.settings.padding_horizontal | times: 0.8 }}px;
+    }
+
+    .ai-discount-badge-percentage-{{ ai_gen_id }} {
+      font-size: {{ block.settings.percentage_font_size | times: 0.9 }}px;
+    }
+  }
+{% endstyle %}
+
+{% stylesheet %}
+  .c-discount-badge-container {
+    width: 100%;
+    justify-content: center;
+    gap: 16px;
+  }
+{% endstylesheet %}
+
+<discount-badge-{{ ai_gen_id }}
+  class="ai-discount-badge-{{ ai_gen_id }} {% unless has_discount %}ai-discount-badge-hidden-{{ ai_gen_id }}{% endunless %}"
+  data-product-id="{{ product.id }}"  
+  data-variant-discount-badge
+  {{ block.shopify_attributes }}
+>
+  <div class="ai-discount-badge-container-{{ ai_gen_id }} c-discount-badge-container">
+    <span class="ai-discount-badge-percentage-{{ ai_gen_id }}" data-discount-percentage>
+      {% if has_discount %}{{ discount_percentage }}% {{ block.settings.percentage_text }}{% endif %}
+    </span>
+    {% if block.settings.show_divider %}
+      <span class="ai-discount-badge-divider-{{ ai_gen_id }}"></span>
+    {% endif %}
+    <span class="ai-discount-badge-amount-{{ ai_gen_id }}" data-discount-amount>
+      {% if has_discount %}{{ block.settings.amount_prefix }} {{ discount_amount | money }}{% endif %}
+    </span>
+  </div>
+</discount-badge-{{ ai_gen_id }}>
+
+<script>
+  (function() {
+    class DiscountBadge{{ ai_gen_id }} extends HTMLElement {
+      constructor() {
+        super();
+        this.productId = this.dataset.productId;
+      }
+
+      connectedCallback() {
+        this.percentageElement = this.querySelector('[data-discount-percentage]');
+        this.amountElement = this.querySelector('[data-discount-amount]');
+        
+        if (document.querySelector('variant-selects') || document.querySelector('variant-radios')) {
+          this.setupVariantListener();
+        }
+      }
+
+      setupVariantListener() {
+        document.addEventListener('variant:change', this.handleVariantChange.bind(this));
+      }
+
+      handleVariantChange(event) {
+        if (!event.detail || !event.detail.variant) return;
+        
+        const variant = event.detail.variant;
+        this.updateBadge(variant);
+      }
+
+      updateBadge(variant) {
+        if (!variant.compare_at_price || variant.compare_at_price <= variant.price) {
+          this.classList.add('ai-discount-badge-hidden-{{ ai_gen_id }}');
+          return;
+        }
+
+        const discountAmount = variant.compare_at_price - variant.price;
+        const discountPercentage = Math.round((discountAmount / variant.compare_at_price) * 100);
+
+        this.percentageElement.textContent = `${discountPercentage}% {{ block.settings.percentage_text }}`;
+        
+        const formattedAmount = new Intl.NumberFormat('{{ localization.language.iso_code }}', {
+          style: 'currency',
+          currency: '{{ cart.currency.iso_code }}'
+        }).format(discountAmount / 100);
+        
+        this.amountElement.textContent = `{{ block.settings.amount_prefix }} ${formattedAmount}`;
+
+        this.classList.remove('ai-discount-badge-hidden-{{ ai_gen_id }}');
+      }
+    }
+
+    customElements.define('discount-badge-{{ ai_gen_id }}', DiscountBadge{{ ai_gen_id }});
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Discount badge",
+  "settings": [
+    {
+      "type": "header",
+      "content": "Badge content"
+    },
+    {
+      "type": "text",
+      "id": "percentage_text",
+      "label": "Percentage suffix",
+      "default": "OFF"
+    },
+    {
+      "type": "text",
+      "id": "amount_prefix",
+      "label": "Amount prefix",
+      "default": "Save"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_divider",
+      "label": "Show divider",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Badge style"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Background color",
+      "default": "#000000"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text color",
+      "default": "#ffffff"
+    },
+    {
+      "type": "range",
+      "id": "font_size",
+      "label": "Font size",
+      "min": 12,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 14
+    },
+    {
+      "type": "range",
+      "id": "percentage_font_size",
+      "label": "Percentage font size",
+      "min": 14,
+      "max": 32,
+      "step": 1,
+      "unit": "px",
+      "default": 18
+    },
+    {
+      "type": "select",
+      "id": "font_weight",
+      "label": "Font weight",
+      "options": [
+        {
+          "value": "400",
+          "label": "Normal"
+        },
+        {
+          "value": "500",
+          "label": "Medium"
+        },
+        {
+          "value": "600",
+          "label": "Semibold"
+        },
+        {
+          "value": "700",
+          "label": "Bold"
+        }
+      ],
+      "default": "600"
+    },
+    {
+      "type": "select",
+      "id": "percentage_font_weight",
+      "label": "Percentage font weight",
+      "options": [
+        {
+          "value": "600",
+          "label": "Semibold"
+        },
+        {
+          "value": "700",
+          "label": "Bold"
+        },
+        {
+          "value": "800",
+          "label": "Extra bold"
+        }
+      ],
+      "default": "700"
+    },
+    {
+      "type": "select",
+      "id": "text_transform",
+      "label": "Text case",
+      "options": [
+        {
+          "value": "none",
+          "label": "Default"
+        },
+        {
+          "value": "uppercase",
+          "label": "Uppercase"
+        }
+      ],
+      "default": "uppercase"
+    },
+    {
+      "type": "range",
+      "id": "border_radius",
+      "label": "Border radius",
+      "min": 0,
+      "max": 50,
+      "step": 2,
+      "unit": "px",
+      "default": 14
+    },
+    {
+      "type": "header",
+      "content": "Spacing"
+    },
+    {
+      "type": "range",
+      "id": "padding_vertical",
+      "label": "Vertical padding",
+      "min": 6,
+      "max": 24,
+      "step": 2,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "range",
+      "id": "padding_horizontal",
+      "label": "Horizontal padding",
+      "min": 12,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 20
+    },
+    {
+      "type": "range",
+      "id": "spacing_between",
+      "label": "Spacing between elements",
+      "min": 6,
+      "max": 20,
+      "step": 2,
+      "unit": "px",
+      "default": 12
+    },
+    {
+      "type": "range",
+      "id": "margin_bottom",
+      "label": "Bottom margin",
+      "min": 0,
+      "max": 40,
+      "step": 4,
+      "unit": "px",
+      "default": 16
+    }
+  ],
+  "presets": [
+    {
+      "name": "Discount badge"
+    }
+  ]
+}
+{% endschema %}

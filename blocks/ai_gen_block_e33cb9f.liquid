@@ -1,0 +1,258 @@
+{% doc %}
+  @prompt
+    Create an infinite auto-scrolling marquee-style collection carousel. Collections scroll horizontally in a continuous loop automatically. Each collection card shows the collection image and title. No user interaction needed to scroll. Include a speed setting. Clean, minimal luxury design with smooth CSS animation.
+{% enddoc %}
+{% assign ai_gen_id = block.id | replace: '_', '' | downcase %}
+
+{% style %}
+  .ai-collection-marquee-{{ ai_gen_id }} {
+    display: block;
+    width: {{ block.settings.desktop_width_percent }}%;
+    max-width: 100%;
+    overflow: hidden;
+    background: {{ block.settings.background_color }};
+    color: {{ block.settings.text_color }};
+    padding: {{ block.settings.vertical_padding }}px 0;
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__viewport {
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__track {
+    display: flex;
+    width: max-content;
+    animation: ai-collection-marquee-scroll-{{ ai_gen_id }} {{ block.settings.scroll_duration }}s linear infinite;
+    will-change: transform;
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__group {
+    display: flex;
+    flex-shrink: 0;
+    gap: {{ block.settings.card_gap }}px;
+    padding-right: {{ block.settings.card_gap }}px;
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__card {
+    display: block;
+    flex: 0 0 {{ block.settings.card_width }}px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__image-wrap,
+  .ai-collection-marquee-{{ ai_gen_id }}__placeholder {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1.12;
+    overflow: hidden;
+    background: {{ block.settings.image_background }};
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__image-wrap img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__placeholder svg {
+    width: 52%;
+    height: 52%;
+    color: {{ block.settings.text_color }};
+    opacity: 0.28;
+  }
+
+  .ai-collection-marquee-{{ ai_gen_id }}__title {
+    margin: 14px 0 0;
+    font-size: {{ block.settings.title_size }}px;
+    line-height: 1.25;
+    text-align: {{ block.settings.title_alignment }};
+    letter-spacing: 0.04em;
+    text-transform: {{ block.settings.title_case }};
+  }
+
+  @keyframes ai-collection-marquee-scroll-{{ ai_gen_id }} {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  @media screen and (max-width: 749px) {
+    .ai-collection-marquee-{{ ai_gen_id }}__card {
+      flex-basis: {{ block.settings.mobile_card_width }}px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ai-collection-marquee-{{ ai_gen_id }}__track {
+      animation-play-state: paused;
+    }
+  }
+{% endstyle %}
+
+<div class="ai-collection-marquee-{{ ai_gen_id }}" {{ block.shopify_attributes }}>
+  {% if block.settings.collections != blank %}
+    <div class="ai-collection-marquee-{{ ai_gen_id }}__viewport">
+      <div class="ai-collection-marquee-{{ ai_gen_id }}__track">
+        {% for repeat in (1..2) %}
+          <div class="ai-collection-marquee-{{ ai_gen_id }}__group"{% if repeat == 2 %} aria-hidden="true"{% endif %}>
+            {% for collection in block.settings.collections %}
+              <a class="ai-collection-marquee-{{ ai_gen_id }}__card" href="{{ collection.url }}"{% if repeat == 2 %} tabindex="-1"{% endif %}>
+                {% if collection.featured_image %}
+                  <div class="ai-collection-marquee-{{ ai_gen_id }}__image-wrap">
+                    <img src="{{ collection.featured_image | image_url: width: 800 }}" alt="{{ collection.featured_image.alt | default: collection.title | escape }}" loading="lazy" width="800" height="896">
+                  </div>
+                {% else %}
+                  <div class="ai-collection-marquee-{{ ai_gen_id }}__placeholder">
+                    {{ 'collection-apparel-1' | placeholder_svg_tag }}
+                  </div>
+                {% endif %}
+                <p class="ai-collection-marquee-{{ ai_gen_id }}__title">{{ collection.title | escape }}</p>
+              </a>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div class="ai-collection-marquee-{{ ai_gen_id }}__placeholder">
+      {{ 'collection-apparel-1' | placeholder_svg_tag }}
+    </div>
+  {% endif %}
+</div>
+
+{% schema %}
+{
+  "name": "Collection marquee",
+  "settings": [
+    {
+      "type": "collection_list",
+      "id": "collections",
+      "label": "Collections",
+      "limit": 8
+    },
+    {
+      "type": "range",
+      "id": "scroll_duration",
+      "label": "Scroll speed",
+      "min": 10,
+      "max": 120,
+      "step": 5,
+      "unit": "s",
+      "default": 45
+    },
+    {
+      "type": "range",
+      "id": "desktop_width_percent",
+      "label": "Desktop width",
+      "min": 50,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 100
+    },
+    {
+      "type": "range",
+      "id": "card_width",
+      "label": "Card width",
+      "min": 160,
+      "max": 420,
+      "step": 10,
+      "unit": "px",
+      "default": 260
+    },
+    {
+      "type": "range",
+      "id": "mobile_card_width",
+      "label": "Mobile card width",
+      "min": 120,
+      "max": 300,
+      "step": 10,
+      "unit": "px",
+      "default": 180
+    },
+    {
+      "type": "range",
+      "id": "card_gap",
+      "label": "Card spacing",
+      "min": 8,
+      "max": 64,
+      "step": 4,
+      "unit": "px",
+      "default": 20
+    },
+    {
+      "type": "range",
+      "id": "vertical_padding",
+      "label": "Vertical padding",
+      "min": 0,
+      "max": 80,
+      "step": 4,
+      "unit": "px",
+      "default": 24
+    },
+    {
+      "type": "range",
+      "id": "title_size",
+      "label": "Title size",
+      "min": 10,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 14
+    },
+    {
+      "type": "select",
+      "id": "title_alignment",
+      "label": "Title alignment",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" }
+      ],
+      "default": "left"
+    },
+    {
+      "type": "select",
+      "id": "title_case",
+      "label": "Title case",
+      "options": [
+        { "value": "none", "label": "Default" },
+        { "value": "uppercase", "label": "Uppercase" }
+      ],
+      "default": "none"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "Background",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "image_background",
+      "label": "Image background",
+      "default": "#F3F3F1"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text",
+      "default": "#000000"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Collection marquee"
+    }
+  ],
+  "tag": null,
+  "class": "collection-marquee-block"
+}
+{% endschema %}

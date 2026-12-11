@@ -1,0 +1,178 @@
+{% doc %}
+  @prompt
+    Create an auto-scrolling (auto-playing) collection carousel section that continuously loops through collection cards. Each card should display the collection image and title. The carousel should scroll automatically without user interaction, with smooth infinite looping animation. Include options to control scroll speed and the number of collections to display. Style it to match a premium, modern minimalist brand aesthetic.
+{% enddoc %}
+{% assign ai_gen_id = block.id | replace: '_', '' | downcase %}
+
+{% style %}
+  .ai-collection-carousel-{{ ai_gen_id }} {
+    display: block;
+    width: {{ block.settings.desktop_width_percent }}%;
+    max-width: 100%;
+    overflow: hidden;
+    background: {{ block.settings.background_color }};
+    color: {{ block.settings.text_color }};
+    padding: {{ block.settings.vertical_padding }}px 0;
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__heading {
+    max-width: 1200px;
+    margin: 0 auto {{ block.settings.heading_gap }}px;
+    padding: 0 24px;
+    color: {{ block.settings.text_color }};
+    font-size: {{ block.settings.heading_size }}px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-align: {{ block.settings.heading_alignment }};
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__viewport {
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__track {
+    display: flex;
+    width: max-content;
+    gap: {{ block.settings.card_gap }}px;
+    animation: ai-collection-carousel-scroll-{{ ai_gen_id }} {{ block.settings.scroll_speed }}s linear infinite;
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__group {
+    display: flex;
+    gap: {{ block.settings.card_gap }}px;
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__card {
+    display: block;
+    flex: 0 0 calc((100vw - ({{ block.settings.display_count | minus: 1 }} * {{ block.settings.card_gap }}px)) / {{ block.settings.display_count }});
+    max-width: 360px;
+    color: {{ block.settings.text_color }};
+    text-decoration: none;
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__media,
+  .ai-collection-carousel-{{ ai_gen_id }}__placeholder {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1.08;
+    overflow: hidden;
+    background: {{ block.settings.placeholder_color }};
+    border-radius: {{ block.settings.card_radius }}px;
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 300ms ease;
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__card:hover .ai-collection-carousel-{{ ai_gen_id }}__media img,
+  .ai-collection-carousel-{{ ai_gen_id }}__card:focus-visible .ai-collection-carousel-{{ ai_gen_id }}__media img {
+    transform: scale(1.03);
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__placeholder svg {
+    width: 100%;
+    height: 100%;
+    opacity: 0.45;
+  }
+
+  .ai-collection-carousel-{{ ai_gen_id }}__title {
+    display: block;
+    margin-top: 14px;
+    font-size: {{ block.settings.title_size }}px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  @keyframes ai-collection-carousel-scroll-{{ ai_gen_id }} {
+    from { transform: translateX(0); }
+    to { transform: translateX(calc(-50% - {{ block.settings.card_gap | divided_by: 2.0 }}px)); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ai-collection-carousel-{{ ai_gen_id }}__track { animation-play-state: paused; }
+    .ai-collection-carousel-{{ ai_gen_id }}__media img { transition: none; }
+  }
+
+  @media screen and (max-width: 749px) {
+    .ai-collection-carousel-{{ ai_gen_id }} { padding: {{ block.settings.mobile_padding }}px 0; }
+    .ai-collection-carousel-{{ ai_gen_id }}__heading { padding: 0 16px; }
+    .ai-collection-carousel-{{ ai_gen_id }}__card { flex-basis: 68vw; }
+  }
+{% endstyle %}
+
+<collection-carousel-{{ ai_gen_id }} class="ai-collection-carousel-{{ ai_gen_id }}" {{ block.shopify_attributes }}>
+  {% if block.settings.heading != blank %}
+    <h2 class="ai-collection-carousel-{{ ai_gen_id }}__heading">{{ block.settings.heading | escape }}</h2>
+  {% endif %}
+  {% if block.settings.collections != blank %}
+    <div class="ai-collection-carousel-{{ ai_gen_id }}__viewport">
+      <div class="ai-collection-carousel-{{ ai_gen_id }}__track">
+        {% for repeat in (1..2) %}
+          <div class="ai-collection-carousel-{{ ai_gen_id }}__group"{% if repeat == 2 %} aria-hidden="true"{% endif %}>
+            {% for collection in block.settings.collections limit: block.settings.display_count %}
+              <a class="ai-collection-carousel-{{ ai_gen_id }}__card" href="{{ collection.url }}"{% if repeat == 2 %} tabindex="-1"{% endif %}>
+                {% if collection.featured_image %}
+                  <span class="ai-collection-carousel-{{ ai_gen_id }}__media">
+                    <img src="{{ collection.featured_image | image_url: width: 720 }}" alt="{{ collection.featured_image.alt | default: collection.title | escape }}" loading="lazy" width="720" height="778">
+                  </span>
+                {% else %}
+                  <span class="ai-collection-carousel-{{ ai_gen_id }}__placeholder">{{ 'collection-apparel-1' | placeholder_svg_tag }}</span>
+                {% endif %}
+                <span class="ai-collection-carousel-{{ ai_gen_id }}__title">{{ collection.title | escape }}</span>
+              </a>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div class="ai-collection-carousel-{{ ai_gen_id }}__placeholder">{{ 'collection-apparel-1' | placeholder_svg_tag }}</div>
+  {% endif %}
+</collection-carousel-{{ ai_gen_id }}>
+
+<script>
+  (function() {
+    if (!customElements.get('collection-carousel-{{ ai_gen_id }}')) {
+      customElements.define('collection-carousel-{{ ai_gen_id }}', class extends HTMLElement {
+        connectedCallback() {
+          this.addEventListener('animationiteration', function() {
+            this.querySelector('.ai-collection-carousel-{{ ai_gen_id }}__track').style.transform = 'translateX(0)';
+          });
+        }
+      });
+    }
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Collection carousel",
+  "settings": [
+    { "type": "collection_list", "id": "collections", "label": "Collections", "limit": 12 },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Explore collections" },
+    { "type": "range", "id": "display_count", "label": "Collections displayed", "min": 3, "max": 8, "step": 1, "default": 5 },
+    { "type": "range", "id": "scroll_speed", "label": "Scroll speed", "min": 10, "max": 120, "step": 5, "unit": "s", "default": 45 },
+    { "type": "range", "id": "desktop_width_percent", "label": "Desktop width", "min": 50, "max": 100, "step": 5, "unit": "%", "default": 100 },
+    { "type": "header", "content": "Style" },
+    { "type": "select", "id": "heading_alignment", "label": "Heading alignment", "options": [{ "value": "left", "label": "Left" }, { "value": "center", "label": "Center" }], "default": "center" },
+    { "type": "color", "id": "background_color", "label": "Background", "default": "#ffffff" },
+    { "type": "color", "id": "text_color", "label": "Text", "default": "#000000" },
+    { "type": "color", "id": "placeholder_color", "label": "Placeholder", "default": "#f3f3f1" },
+    { "type": "range", "id": "heading_size", "label": "Heading size", "min": 18, "max": 48, "step": 2, "unit": "px", "default": 28 },
+    { "type": "range", "id": "title_size", "label": "Title size", "min": 12, "max": 24, "step": 1, "unit": "px", "default": 16 },
+    { "type": "range", "id": "card_gap", "label": "Card gap", "min": 8, "max": 40, "step": 4, "unit": "px", "default": 20 },
+    { "type": "range", "id": "card_radius", "label": "Card radius", "min": 0, "max": 24, "step": 2, "unit": "px", "default": 4 },
+    { "type": "range", "id": "heading_gap", "label": "Heading spacing", "min": 12, "max": 48, "step": 4, "unit": "px", "default": 24 },
+    { "type": "range", "id": "vertical_padding", "label": "Vertical padding", "min": 16, "max": 80, "step": 4, "unit": "px", "default": 40 },
+    { "type": "range", "id": "mobile_padding", "label": "Mobile padding", "min": 12, "max": 60, "step": 4, "unit": "px", "default": 28 }
+  ],
+  "presets": [{ "name": "Collection carousel" }],
+  "tag": null,
+  "class": "collection-carousel-block"
+}
+{% endschema %}
